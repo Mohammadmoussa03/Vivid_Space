@@ -452,8 +452,12 @@ class AdminReservationViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=['post'])
     def cancel(self, request, pk=None):
         booking = self.get_object()
-        booking.status = Booking.Status.CANCELLED
-        booking.save(update_fields=['status'])
+        if booking.status != Booking.Status.CANCELLED:
+            booking.status = Booking.Status.CANCELLED
+            booking.save(update_fields=['status'])
+            # Same as a member cancel / order reject: give back the free hours
+            # this booking drew, to the bucket it drew them from.
+            _refund_free_hours(booking)
         return Response(ReservationSerializer(booking).data)
 
     @action(detail=True, methods=['post'], url_path='toggle-paid')

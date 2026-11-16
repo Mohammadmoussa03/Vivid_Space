@@ -360,3 +360,25 @@ class CancellationEmailTests(SpaceHoursTestBase):
                              units=1, capacity=6)
         body = self.cancel_and_read_mail('lounge', 1)
         self.assertNotIn('returned to your balance', body)
+
+
+class AdminCancelRefundTests(SpaceHoursTestBase):
+    """An admin cancelling a reservation must refund free hours like a member cancel."""
+
+    def test_admin_cancel_refunds_shared_pool_once(self):
+        resp = self.book(hours=3)
+        self.assertEqual(resp.status_code, 201, resp.data)
+        self.membership.refresh_from_db()
+        self.assertEqual(self.membership.hours_left_in(Membership.SHARED_POOL), 7)
+
+        admin = User.objects.create_user(
+            email='a@example.com', password='pw12345678', is_approved=True,
+            role=User.Role.ADMIN)
+        self.client.force_authenticate(admin)
+        url = f'/api/admin/reservations/{resp.data["id"]}/cancel/'
+        self.assertEqual(self.client.post(url).status_code, 200)
+        # A second click must not refund the same hours twice.
+        self.assertEqual(self.client.post(url).status_code, 200)
+
+        self.membership.refresh_from_db()
+        self.assertEqual(self.membership.hours_left_in(Membership.SHARED_POOL), 10)

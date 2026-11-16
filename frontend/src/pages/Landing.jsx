@@ -51,8 +51,10 @@ const FALLBACK_FAQS = [
 ];
 const SPACE_STATUS = {
   available: { label: 'Available', tone: 'green' },
-  fully_booked: { label: 'Fully booked', tone: 'neutral' },
-  blocked: { label: 'Blocked', tone: 'red' },
+  // `fully_booked` / `blocked` describe *today* only (availability_status defaults
+  // to the current date) — later days may be wide open, so say so.
+  fully_booked: { label: 'Fully booked today', tone: 'neutral' },
+  blocked: { label: 'Closed today', tone: 'red' },
   temporarily_unavailable: { label: 'Temporarily unavailable', tone: 'amber' },
 };
 const FOOTER_COLS = [
@@ -602,7 +604,11 @@ export default function Landing() {
             {spaces.map((sp, i) => {
               const st = SPACE_STATUS[sp.availability_status] || SPACE_STATUS.available;
               const tone = TONES[st.tone];
-              const canBook = sp.booking_enabled && sp.availability_status === 'available';
+              // Only a space-level switch (disabled / temporarily unavailable) closes
+              // the booking modal. A full or blocked *today* must not: the member
+              // picks the date inside the modal, which shows per-day availability,
+              // and the server re-validates every slot anyway.
+              const canBook = sp.booking_enabled && sp.availability_status !== 'temporarily_unavailable';
               const img = (sp.images || [])[0];
               return (
                 <RevealCard key={sp.key} delay={i * 90} style={{ display: 'flex', flexDirection: 'column', background: '#fff', border: `1px solid ${MS.line}`, borderRadius: 18, overflow: 'hidden' }}>
