@@ -209,6 +209,15 @@ nginx, cron).
   **silently stays stale** (backend deploys fine, so it's easy to miss). `deploy.sh` fixes this
   by `chown -R vivid_app:vivid_app frontend` before building. Also: never pipe the build to
   `tail`/`head` in a `set -e` script — the pipe's exit status hides a build failure.
+- **Deploy: the SPA's security headers come from nginx, not Django.** Django's middleware only
+  covers proxied `/api` + `/django-admin`; `index.html`/`/assets` are served from disk by nginx.
+  `deploy/nginx-hardening.conf` (installed by `deploy.sh` into `/etc/nginx/conf.d/`, auto-removed
+  if `nginx -t` rejects it) adds HSTS/X-Frame-Options/nosniff/Referrer-Policy to those paths only,
+  gzip for JS/CSS/JSON, `immutable` caching for `/assets/`, `no-cache` for `index.html`. It's
+  http-level `add_header`, so it **stops applying to any location that gains its own
+  `add_header`**. The cloud-init template doesn't install it — a fresh box gets it on its first
+  `deploy.sh` run. No CSP on the SPA yet (it'd need fonts.googleapis/gstatic, google.com maps
+  frames, and the S3 media host allowed).
 - **`*.sh` files are pinned to LF via `.gitattributes`** (repo has `autocrlf=true`); a CRLF
   shebang would be a "bad interpreter" error on the Linux box.
 - **`backdrop-filter`/`filter`/`transform` create a containing block for `position:fixed` descendants.** The nav header uses `backdrop-filter` when solid, so any `position:fixed` child (e.g. the mobile menu panel) resolves against the header box, not the viewport — render such overlays as **siblings of the header**, not children.

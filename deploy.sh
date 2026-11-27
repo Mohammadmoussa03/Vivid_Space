@@ -89,6 +89,19 @@ if ! as_root "systemctl is-active --quiet '$SERVICE'"; then
   exit 1
 fi
 
+log "Installing nginx hardening (security headers, gzip, asset caching)"
+# http-level snippet from the repo; see deploy/nginx-hardening.conf. If this
+# box's nginx rejects it (e.g. a hand-edited nginx.conf already sets one of
+# its directives), take it back out rather than failing a deploy whose app
+# code is already live — and say so loudly.
+NGX_SNIPPET=/etc/nginx/conf.d/vivid-hardening.conf
+as_root "install -m 644 '$APP_DIR/deploy/nginx-hardening.conf' '$NGX_SNIPPET'"
+if ! as_root "nginx -t 2>/dev/null"; then
+  echo "!! nginx rejected $NGX_SNIPPET — removing it. Details:"
+  as_root "nginx -t" || true
+  as_root "rm -f '$NGX_SNIPPET'"
+fi
+
 log "Reloading nginx"
 as_root "nginx -t"
 as_root "systemctl reload nginx"
